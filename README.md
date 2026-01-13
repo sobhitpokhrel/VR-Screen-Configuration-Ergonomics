@@ -27,7 +27,19 @@ screen configurations:
 
 ## Statistical Analysis
 Statistical analyses were conducted using **R** and **IBM SPSS**.
+-Univariate General Linear Model was used for the
+Statistical Analysis.
+- Dependent Variable: Normalized muscle activities of four neck muscles (%MVC), 3D Neck Angles, and SSQ score
 
-- Assumption checks (normality and sphericity)
-- Two-way repeated-measures ANOVA (Screen × Task)
-- Post-hoc comparisons were conducted using Tukey’s hsd
+- Independent Variable: Task and Screen configuration
+- Significance for Task, Screen, and Screen* Task interaction
+was evaluated.
+
+- 'Task' and 'Screen*Task' did not show significant differences in
+the dependent variables.
+
+- The 'Screen' showed significant differences among various
+dependent variables.
+
+- Tukey-HSD was done as a follow-up test for 'Screen'.
+
