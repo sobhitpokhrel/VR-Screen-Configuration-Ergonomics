@@ -30,4 +30,4 @@ Statistical analyses were conducted using **R** and **IBM SPSS**.
 
 - Assumption checks (normality and sphericity)
 - Two-way repeated-measures ANOVA (Screen × Task)
-- Post-hoc pairwise comparisons with multiple-comparison correction
+- Post-hoc comparisons were conducted using Tukey’s hsd
