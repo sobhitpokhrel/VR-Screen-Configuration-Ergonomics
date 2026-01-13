@@ -1,0 +1,135 @@
+code/r_analysis/analysis.R
+
+
+# ------------------------------------------------------------
+# 2-way repeated-measures ANOVA: Screen (3) x Task (2)
+# Post-hoc: Tukey HSD via emmeans + Compact Letter Display (a/b/ab)
+# ------------------------------------------------------------
+
+# install.packages(c("tidyverse", "afex", "emmeans", "multcompView"))
+
+library(tidyverse)
+library(afex)
+library(emmeans)
+library(multcompView)
+
+# 1) Load data (raw data not shared publicly; see repo README)
+# Expected format: one row per participant per condition (long format)
+# Required columns:
+#   participant (or "Participant number"), Screen, Task, outcomes...
+df <- read.csv("data/processed/processed_data.csv")
+
+# If your CSV still has "Participant number", uncomment:
+# df <- df %>% rename(participant = `Participant number`)
+
+# If your Task/Screen labels differ, edit levels below to match your CSV exactly.
+df <- df %>%
+  mutate(
+    participant = as.factor(participant),
+    Screen = factor(Screen, levels = c("Single", "Double", "Primary_Secondary")),
+    Task   = factor(Task,   levels = c("Copypaste", "Dragdrop"))
+  )
+
+# 2)  outcomes
+# "SSQ Results (Post-Pre)"
+outcomes <- c(
+  "Range_Lateral_Rotation",
+  "Range_Flexion",
+  "Range_Rotation",
+  "LTRAP90",
+  "RTRAP90",
+  "LSCM90",
+  "RSCM90",
+  "ssq_post_pre"
+)
+
+# Output folder for exported results
+dir.create("results/tables", recursive = TRUE, showWarnings = FALSE)
+
+write_csv_safe <- function(x, path) {
+  write.csv(x, path, row.names = FALSE)
+}
+
+analyze_outcome <- function(outcome_col) {
+
+  d <- df %>%
+    select(participant, Screen, Task, all_of(outcome_col)) %>%
+    rename(value = all_of(outcome_col)) %>%
+    drop_na()
+
+  # Descriptives by Screen x Task
+  desc <- d %>%
+    group_by(Screen, Task) %>%
+    summarise(
+      n = n(),
+      mean = mean(value),
+      sd = sd(value),
+      .groups = "drop"
+    )
+
+  # 3) Two-way repeated-measures ANOVA (within-subject factors: Screen, Task)
+  # afex prints sphericity tests + GG/HF corrections automatically
+  aov_res <- afex::aov_ez(
+    id = "participant",
+    dv = "value",
+    within = c("Screen", "Task"),
+    data = d,
+    type = 3
+  )
+
+  # 4) Post-hoc (Tukey) for Screen comparisons averaged across Task
+  emm_screen <- emmeans(aov_res, ~ Screen)
+  pw_screen  <- as.data.frame(pairs(emm_screen, adjust = "tukey"))
+
+  cld_screen <- as.data.frame(cld(
+    emm_screen,
+    adjust = "tukey",
+    Letters = letters
+  )) %>%
+    select(Screen, .group) %>%
+    mutate(.group = stringr::str_trim(.group))
+
+  # 5) Post-hoc (Tukey) for Screen comparisons WITHIN each Task
+  emm_screen_by_task <- emmeans(aov_res, ~ Screen | Task)
+  pw_screen_by_task  <- as.data.frame(pairs(emm_screen_by_task, adjust = "tukey"))
+
+  cld_screen_by_task <- as.data.frame(cld(
+    emm_screen_by_task,
+    adjust = "tukey",
+    Letters = letters
+  )) %>%
+    select(Task, Screen, .group) %>%
+    mutate(.group = stringr::str_trim(.group))
+
+  # emm_task_by_screen <- emmeans(aov_res, ~ Task | Screen)
+  # pw_task_by_screen  <- as.data.frame(pairs(emm_task_by_screen, adjust = "tukey"))
+
+  # Save outputs
+  safe_name <- gsub("[^A-Za-z0-9_]+", "_", outcome_col)
+
+  write_csv_safe(desc, paste0("results/tables/descriptives_", safe_name, ".csv"))
+  capture.output(print(aov_res), file = paste0("results/tables/anova_", safe_name, ".txt"))
+
+  write_csv_safe(pw_screen, paste0("results/tables/posthoc_tukey_screen_", safe_name, ".csv"))
+  write_csv_safe(cld_screen, paste0("results/tables/posthoc_tukey_screen_groups_", safe_name, ".csv"))
+
+  write_csv_safe(pw_screen_by_task, paste0("results/tables/posthoc_tukey_screen_by_task_", safe_name, ".csv"))
+  write_csv_safe(cld_screen_by_task, paste0("results/tables/posthoc_tukey_screen_by_task_groups_", safe_name, ".csv"))
+
+  # Return key objects for quick inspection
+  list(
+    desc = desc,
+    anova = aov_res,
+    pw_screen = pw_screen,
+    cld_screen = cld_screen,
+    pw_screen_by_task = pw_screen_by_task,
+    cld_screen_by_task = cld_screen_by_task
+  )
+}
+
+# Run all outcomes
+results <- lapply(outcomes, analyze_outcome)
+names(results) <- outcomes
+
+# Quick check: print group letters for the first outcome
+print(results[[1]]$cld_screen_by_task)
